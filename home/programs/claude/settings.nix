@@ -1,5 +1,7 @@
+{ pkgs, ... }:
+
 {
-  hooks = import ./hooks.nix;
+  hooks = import ./hooks.nix { inherit pkgs; };
 
   worktree.baseRef = "head";
 

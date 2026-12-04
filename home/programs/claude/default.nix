@@ -24,7 +24,7 @@ in
 
     plugins = import ./plugins.nix { inherit pkgs; };
 
-    settings = import ./settings.nix;
+    settings = import ./settings.nix { inherit pkgs; };
   };
 
 }
