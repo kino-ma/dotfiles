@@ -13,8 +13,34 @@ let
     ];
     text = builtins.readFile ./worktree-create.sh;
   };
+
+  # Reject `git push` unless the destination branch starts with feature/,
+  # fix/, docs/, or test/. This lives here rather than in an environment
+  # specific dotfiles repository so the rule applies wherever `git push` is
+  # available.
+  guard-git-push = pkgs.writeShellApplication {
+    name = "guard-git-push";
+    runtimeInputs = [
+      pkgs.jq
+      pkgs.git
+      pkgs.gnused
+    ];
+    text = builtins.readFile ./hooks/guard-git-push.sh;
+  };
 in
 {
+  PreToolUse = [
+    {
+      matcher = "Bash";
+      hooks = [
+        {
+          type = "command";
+          command = "${guard-git-push}/bin/guard-git-push";
+        }
+      ];
+    }
+  ];
+
   WorktreeCreate = [
     {
       hooks = [
