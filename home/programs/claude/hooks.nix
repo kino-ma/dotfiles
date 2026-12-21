@@ -27,17 +27,23 @@ let
     ];
     text = builtins.readFile ./hooks/guard-git-push.sh;
   };
+
+  guard-git-push-hook = {
+    type = "command";
+    command = "${guard-git-push}/bin/guard-git-push";
+  };
 in
 {
   PreToolUse = [
     {
       matcher = "Bash";
-      hooks = [
-        {
-          type = "command";
-          command = "${guard-git-push}/bin/guard-git-push";
-        }
-      ];
+      hooks = [ guard-git-push-hook ];
+    }
+    {
+      # T3 Code's pull_request_create pushes the thread's branch through its
+      # MCP server, not Bash, so match the MCP tool as well.
+      matcher = "mcp__t3-code__pull_request_create";
+      hooks = [ guard-git-push-hook ];
     }
   ];
 
