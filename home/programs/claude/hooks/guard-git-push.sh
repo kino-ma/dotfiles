@@ -1,13 +1,15 @@
-# PreToolUse(Bash) hook: git push のブランチ名を検査する。
+# PreToolUse hook:
+#   - Bash: git push のブランチ名を検査する
+#   - mcp__t3-code__pull_request_create: PR 作成時に push される現在ブランチを検査する
 #   - feature/ fix/ docs/ test/ で始まるブランチ名だけを許可
 #   - main / master / develop、スラッシュを含まない名前、その他のプレフィックスは禁止
 # 違反時は stderr に理由を書いて exit 2 (Claude に理由が渡る)。
 
 input=$(cat)
+tool_name=$(jq -r '.tool_name // empty' <<<"$input")
 command=$(jq -r '.tool_input.command // empty' <<<"$input")
 cwd=$(jq -r '.cwd // empty' <<<"$input")
-
-[[ -z $command ]] && exit 0
+cwd=${cwd:-${CLAUDE_PROJECT_DIR:-$PWD}}
 
 deny() {
   echo "$1" >&2
@@ -24,6 +26,18 @@ git branch -m <新しい名前> で rename してから push してください�
 - docs/    (例: docs/update-readme)
 - test/    (例: test/add-hook-test)
 EOF
+}
+
+deny_branch() {
+  local branch=$1
+  case $branch in
+  main | master | develop)
+    deny "'$branch' ブランチへの push は禁止です。feature/ fix/ docs/ test/ のいずれかで始まる作業ブランチに rename してから push してください。"
+    ;;
+  *)
+    deny "$(rename_hint "$branch")"
+    ;;
+  esac
 }
 
 check_push() {
@@ -92,16 +106,40 @@ check_push() {
     feature/* | fix/* | docs/* | test/*)
       ;;
     main | master | develop)
-      deny "'$dst' ブランチへの push は禁止です。feature/ fix/ docs/ test/ のいずれかで始まる作業ブランチに rename してから push してください。"
+      deny_branch "$dst"
       ;;
     *)
       # 削除 (:branch) はブランチ名の規則の対象外
       [[ -z $src ]] && continue
-      deny "$(rename_hint "$dst")"
+      deny_branch "$dst"
       ;;
     esac
   done
 }
+
+# T3 Code の MCP ツール pull_request_create は Bash を経由せずにスレッドの
+# ブランチを push するため、その呼び出しでも現在のブランチ名を検査する。
+check_pull_request() {
+  local branch
+  branch=$(git -C "${cwd:-.}" symbolic-ref --short -q HEAD 2>/dev/null || true)
+  if [[ -z $branch ]]; then
+    deny "PR を作成するブランチを特定できませんでした。feature/ fix/ docs/ test/ のいずれかで始まる作業ブランチを checkout してから pull_request_create を呼んでください。"
+  fi
+  case $branch in
+  feature/* | fix/* | docs/* | test/*)
+    ;;
+  *)
+    deny_branch "$branch"
+    ;;
+  esac
+}
+
+if [[ $tool_name == mcp__*__pull_request_create ]]; then
+  check_pull_request
+  exit 0
+fi
+
+[[ -z $command ]] && exit 0
 
 # ; && || | 改行 でコマンドを分割して、それぞれ検査する
 while IFS= read -r segment; do
