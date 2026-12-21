@@ -1,6 +1,7 @@
 # PreToolUse(Bash) hook: git push のブランチ名を検査する。
 #   - feature/ fix/ docs/ test/ で始まるブランチ名だけを許可
 #   - main / master / develop、スラッシュを含まない名前、その他のプレフィックスは禁止
+#   - シェルのリダイレクト (2>&1, >/dev/null など) は git の引数として扱わない
 # 違反時は stderr に理由を書いて exit 2 (Claude に理由が渡る)。
 
 input=$(cat)
@@ -26,14 +27,32 @@ git branch -m <新しい名前> で rename してから push してください�
 EOF
 }
 
+# トークンがシェルのリダイレクトなら、読み飛ばすトークン数を返す。
+# リダイレクトでなければ 0。`2>&1` や `>/dev/null` のようにターゲットが
+# 同じトークンに付く場合は 1、`>` や `2>` のように次のトークンに付く場合は 2。
+redirect_token_count() {
+  if [[ $1 =~ ^[0-9]*(>>?|<<<?|<>|>\|)$ || $1 == '&>' || $1 == '&>>' ]]; then
+    echo 2
+  elif [[ $1 =~ ^[0-9]*(>>?|<<<?|<>|>\|) || $1 == '&>'* ]]; then
+    echo 1
+  else
+    echo 0
+  fi
+}
+
 check_push() {
   # $@: "git" の次のトークン以降
   local dir=$cwd
   local args=("$@")
-  local i=0 n=${#args[@]}
+  local i=0 n=${#args[@]} skip
 
   # git のグローバルオプションを読み飛ばして サブコマンドを探す
   while ((i < n)); do
+    skip=$(redirect_token_count "${args[i]}")
+    if ((skip > 0)); then
+      i=$((i + skip))
+      continue
+    fi
     case ${args[i]} in
     -C)
       dir=${args[i + 1]:-$dir}
@@ -51,6 +70,11 @@ check_push() {
 
   local positional=()
   while ((i < n)); do
+    skip=$(redirect_token_count "${args[i]}")
+    if ((skip > 0)); then
+      i=$((i + skip))
+      continue
+    fi
     case ${args[i]} in
     --all | --mirror)
       deny "git push ${args[i]} は禁止です。ブランチ名を指定して push してください。"
