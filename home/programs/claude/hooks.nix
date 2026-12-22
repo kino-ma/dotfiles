@@ -75,7 +75,7 @@ in
       hooks = [
         {
           type = "command";
-          command = ''osascript -e 'display notification "Task completed" sound name "Glass"' '';
+          command = "osascript -l JavaScript ${./notify-done.js} 3<&0 2>&1";
         }
       ];
     }
