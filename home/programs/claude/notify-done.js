@@ -10,6 +10,29 @@ ObjC.import("Foundation");
 /* Constants */
 const DELEGATED_SUBAGENT_PREFIX = "thread:delegated-task:";
 
+/* Read the latest session title recorded in the transcript. */
+function readSessionTitle(transcriptPath) {
+  if (!transcriptPath) return "";
+
+  const quotedPath = `'${transcriptPath.replace(/'/g, "'\\''")}'`;
+  const pattern = '\'"type":"custom-title"\'';
+  let line;
+  try {
+    line = app.doShellScript(
+      `/usr/bin/grep -F ${pattern} ${quotedPath} | /usr/bin/tail -n 1`
+    );
+  } catch (e) {
+    return "";
+  }
+
+  try {
+    const entry = JSON.parse(line);
+    return typeof entry.customTitle === "string" ? entry.customTitle : "";
+  } catch (e) {
+    return "";
+  }
+}
+
 /* Main function */
 function main() {
   const environment = $.NSProcessInfo.processInfo.environment.js;
@@ -39,9 +62,17 @@ function main() {
     return;
   }
 
-  app.displayNotification("Task completed", {
-    soundName: "Glass",
-  });
+  const title = readSessionTitle(data.transcript_path);
+  if (title) {
+    app.displayNotification(title, {
+      withTitle: "Task completed",
+      soundName: "Glass",
+    });
+  } else {
+    app.displayNotification("Task completed", {
+      soundName: "Glass",
+    });
+  }
 }
 
 try {
