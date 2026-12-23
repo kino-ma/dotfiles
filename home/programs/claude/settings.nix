@@ -29,18 +29,13 @@
       "Bash(javap *)"
 
       "Bash(command -v)"
-      "Bash(nix *)"
       "Bash(python3 -m json.tool)"
 
       "Read(//tmp/**)"
     ];
-    ask = [
-      "Bash(git push *)"
-      "Bash(nix run *)"
-    ];
     deny = [
       "Bash(brew *)"
-      "Bash(pip install *)"
+      "Bash(pip *)"
     ];
   };
 }
